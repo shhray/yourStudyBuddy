@@ -3,6 +3,7 @@
 import hashlib
 
 import streamlit as st
+from src.generation import answer
 from src.pdf_processing import chunk_pages, extract_pages
 from src.retrieval import build_index, search
 
@@ -42,6 +43,13 @@ if st.button("Ask", disabled=not (uploaded_file and question.strip())):
             hits = search(index, question, k=4)
             if not hits:
                 st.info("No relevant chunks found.")
+            else:
+                try:
+                    model_answer = answer(question, hits)
+                    st.subheader("Answer")
+                    st.write(model_answer)
+                except (ValueError, RuntimeError) as exc:
+                    st.error(str(exc))
             for chunk, score in hits:
                 with st.expander(f"Page {chunk.page} | Score: {score:.4f}"):
                     st.write(chunk.text)
