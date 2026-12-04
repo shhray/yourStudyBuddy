@@ -72,3 +72,41 @@ def search(index: Index, query: str, k: int = 4) -> list[tuple[Chunk, float]]:
             hits.append((index.chunks[int(chunk_id)], float(score)))
 
     return sorted(hits, key=lambda hit: hit[1], reverse=True)
+
+
+def expand_hits(
+    index: Index,
+    hits: list[tuple[Chunk, float]],
+    window: int = 1,
+    max_chunks: int = 8,
+) -> list[tuple[Chunk, float]]:
+    """Expand search hits with neighboring chunks in document order."""
+    if window < 0:
+        raise ValueError("Window cannot be negative.")
+    if max_chunks <= 0:
+        return []
+
+    positions_by_id = {chunk.id: position for position, chunk in enumerate(index.chunks)}
+    neighborhoods: list[tuple[Chunk, float, int]] = []
+
+    for hit_chunk, hit_score in sorted(hits, key=lambda hit: hit[1], reverse=True):
+        hit_position = positions_by_id.get(hit_chunk.id)
+        if hit_position is None:
+            continue
+
+        start = max(0, hit_position - window)
+        end = min(len(index.chunks), hit_position + window + 1)
+        for position in range(start, end):
+            chunk = index.chunks[position]
+            neighborhoods.append((chunk, hit_score, position))
+
+    selected_by_id: dict[int, tuple[Chunk, float, int]] = {}
+    for chunk, score, position in neighborhoods:
+        existing = selected_by_id.get(chunk.id)
+        if existing is None or score > existing[1]:
+            selected_by_id[chunk.id] = (chunk, score, position)
+        if len(selected_by_id) >= max_chunks:
+            break
+
+    selected = sorted(selected_by_id.values(), key=lambda item: item[2])
+    return [(chunk, score) for chunk, score, _position in selected]

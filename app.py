@@ -5,7 +5,7 @@ import hashlib
 import streamlit as st
 from src.generation import answer, summarize
 from src.pdf_processing import chunk_pages, extract_pages
-from src.retrieval import build_index, search
+from src.retrieval import build_index, expand_hits, search
 
 
 st.set_page_config(page_title="YourStudyBuddy", page_icon="📚")
@@ -43,17 +43,19 @@ else:
 if st.button("Ask", disabled=not (uploaded_file and question.strip())):
     if index is not None:
         try:
-            hits = search(index, question, k=4)
+            hits = search(index, question, k=5)
+            expanded_hits = []
             if not hits:
                 st.info("No relevant chunks found.")
             else:
+                expanded_hits = expand_hits(index, hits)
                 try:
-                    model_answer = answer(question, hits)
+                    model_answer = answer(question, expanded_hits)
                     st.subheader("Answer")
                     st.write(model_answer)
                 except (ValueError, RuntimeError) as exc:
                     st.error(str(exc))
-            for chunk, score in hits:
+            for chunk, score in expanded_hits:
                 with st.expander(f"Page {chunk.page} | Score: {score:.4f}"):
                     st.write(chunk.text)
         except ValueError as exc:
