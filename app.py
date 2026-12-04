@@ -3,7 +3,7 @@
 import hashlib
 
 import streamlit as st
-from src.generation import answer
+from src.generation import answer, summarize
 from src.pdf_processing import chunk_pages, extract_pages
 from src.retrieval import build_index, search
 
@@ -12,6 +12,9 @@ st.set_page_config(page_title="YourStudyBuddy", page_icon="📚")
 st.title("📚 YourStudyBuddy")
 st.caption("AI-powered study assistant | CSC 603/803")
 st.info("Project starter: document-based AI features are coming soon.")
+
+file_hash = None
+chunks = None
 
 uploaded_file = st.file_uploader("Upload a text-based PDF", type="pdf")
 question = st.text_input("Ask a question about your material")
@@ -56,5 +59,16 @@ if st.button("Ask", disabled=not (uploaded_file and question.strip())):
         except ValueError as exc:
             st.error(str(exc))
 
-if st.button("Generate summary", disabled=uploaded_file is None):
-    st.warning("Summarization will be added in a future milestone.")
+if st.button("Generate summary", disabled=uploaded_file is None or chunks is None):
+    if file_hash is not None and chunks is not None:
+        if "summaries" not in st.session_state:
+            st.session_state.summaries = {}
+        if file_hash not in st.session_state.summaries:
+            try:
+                with st.spinner("Generating study summary..."):
+                    st.session_state.summaries[file_hash] = summarize(chunks)
+            except (ValueError, RuntimeError) as exc:
+                st.error(str(exc))
+        if file_hash in st.session_state.summaries:
+            st.subheader("Summary")
+            st.write(st.session_state.summaries[file_hash])
